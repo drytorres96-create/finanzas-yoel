@@ -1,0 +1,74 @@
+{
+  "_nota": "PLANTILLA. El modo fixture solo se activa con NEXT_PUBLIC_FIXTURE=1 fuera de Vercel; en producción este archivo no se lee nunca. Existe para que el import estático resuelva en el build. Para desarrollar con datos reales, sobrescríbelo y márcalo con `git update-index --skip-worktree lib/fixture.json`.",
+  "snapshot": {
+    "id": "plantilla",
+    "run_at": "2026-01-01T00:00:00+00:00",
+    "liquido": 0,
+    "apartado_1099_recibido": 0,
+    "apartado_1099_target": 0,
+    "apartado_1099_actual": 0,
+    "apartado_1099_gap": 0,
+    "colchon_real": 0,
+    "deuda_total": 0,
+    "gasto_fijo_conocido": 0,
+    "gasto_variable": 0,
+    "ingresos_w2": 0,
+    "ingresos_1099": 0,
+    "meta_objetivo": 3000,
+    "data_gaps": [
+      {
+        "hueco": "Ejemplo de hueco",
+        "impacto": "qué deja de saberse",
+        "fuente": "de dónde vendría"
+      }
+    ]
+  },
+  "cuentas": [
+    {
+      "id": "ej1",
+      "institution": "Banco",
+      "name": "Cuenta corriente",
+      "mask": "0000",
+      "kind": "checking",
+      "current_balance": 0,
+      "available_balance": null,
+      "credit_limit": null,
+      "statement_balance": null,
+      "statement_close_day": null,
+      "payment_due_date": null,
+      "is_active": true,
+      "visible_in_era": true,
+      "notes": null
+    },
+    {
+      "id": "ej2",
+      "institution": "Banco",
+      "name": "Tarjeta",
+      "mask": "0000",
+      "kind": "credit_card",
+      "current_balance": 0,
+      "available_balance": null,
+      "credit_limit": 1000,
+      "statement_balance": 0,
+      "statement_close_day": 15,
+      "payment_due_date": null,
+      "is_active": true,
+      "visible_in_era": true,
+      "notes": null
+    }
+  ],
+  "obligaciones": [
+    {
+      "id": "ejo",
+      "kind": "apartado_1099",
+      "label": "Ejemplo",
+      "balance": 0,
+      "monthly_payment": null,
+      "next_due_date": null,
+      "status": "open",
+      "notes": null
+    }
+  ],
+  "colaTotal": 0,
+  "cola": []
+}
