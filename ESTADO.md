@@ -2,7 +2,29 @@
 
 Al 16 de agosto de 2026 (noche).
 
-## Nuevo en esta versión (aún no desplegada — ver "Bloqueado")
+## Nuevo en esta versión
+
+**Categorizar por comercio, no por compra.** `/confirmar` salía vacía teniendo 309
+pendientes: todas eran `comercio_sin_categoria`, y la cola excluye ese subtipo a
+propósito — preguntar 309 compras de una en una es un muro, no una cola.
+
+La vista nueva `/comercios` hace la pregunta donde de verdad se decide.
+`lib/comercios.ts` quita de la descripción del banco lo que cambia entre dos
+cargos de la misma tienda (código de pedido, número de tienda, pasarela, verbo
+del ACH, teléfono, ciudad, estado, fecha pegada al final) y deja un nombre
+estable. Contando también los 19 de subtipo `comercio`, el cajón entero son
+**328 compras que se agrupan en 84 comercios**: los 48 que se repiten cubren 292,
+y los diez primeros cubren 187.
+
+Una respuesta cierra toda la tienda vía `categorizar_comercio_lote`, con el mismo
+umbral de 3 para volverse regla fija. Probado contra los datos reales en una
+transacción revertida: los 94 cargos de `AMAZON MKTPL` se cierran en una sola
+llamada y los 226 reembolsos de Amazon quedan intactos.
+
+**El agente no tiene ruta, y eso confundía.** Es el botón *Preguntar* abajo a la
+derecha que `Marco.tsx` monta en todas las vistas — incluida `/confirmar`. No se
+navega a él: se abre encima de lo que estés mirando. Ahora está documentado en el
+README, que era lo que faltaba.
 
 **Agente en la esquina de la app.** Botón flotante en las cinco vistas. Responde
 preguntas sobre tus datos con herramientas cerradas — el modelo nunca escribe
@@ -31,7 +53,7 @@ límites, saldos, fechas y estado. Nunca SSN, DOB ni direcciones.
 aviso al teléfono. La vigilancia corta del jueves fue bloqueada por el
 clasificador de seguridad del entorno; se puede crear a mano si se quiere.
 
-Pruebas: 24/24 sin red (`npm test`).
+Pruebas: 40/40 sin red (`npm test`). Build de producción limpio.
 
 ---
 
@@ -87,47 +109,25 @@ con prioridad máxima. Degrada a la predicción de la regla ante cualquier fallo
 
 ---
 
-## Bloqueado
+## Estado de los bloqueos anteriores
 
-### 0. El deploy de la versión con agente está bloqueado por tamaño
+### 0. Resuelto — el repo existe y el código con agente está en él
 
-**https://finanzas-yoel.vercel.app** sigue vivo y sirve la versión de la mañana
-(cinco vistas + tarjetas que se voltean). Los intentos de subir la versión con
-agente fallaron: el árbol creció a ~163 KB y el mecanismo de deploy por archivos
-trunca payloads de ese tamaño (tres deploys en ERROR que nunca tomaron el alias).
-Las rutas alternativas (empaquetar el código y llevarlo vía Supabase) fueron
-bloqueadas por el clasificador de seguridad del entorno, correctamente
-conservador con ese patrón. Decisión pendiente de Yoel — opciones en el chat.
+`drytorres96-create/finanzas-yoel` quedó creado y el commit `b4495e4` **sí trae
+el agente completo** (`components/Agente.tsx`, `app/api/agente/`, `lib/agente/`).
+Lo que estaba desfasado no era el código sino el README, que no mencionaba ni el
+agente ni las tablas `ajustes`, `agent_log` y `deploy_files`. Corregido.
 
-### 1. El repositorio no se pudo crear desde aquí
-El token de GitHub del entorno es de tu cuenta (`drytorres96-create`), pero el
-proxy responde *"sessions are bound to their configured repositories"*: solo deja
-tocar repos preconfigurados. Crear uno nuevo y `git push` están bloqueados —
-verificado contra la API y contra `git ls-remote`.
+El mecanismo de deploy por archivos vía `deploy_files` queda como vía muerta: la
+tabla existe pero está vacía y el despliegue va por repo → Vercel.
 
-**Queda hecho todo menos el push.** El historial completo va en
-`finanzas-yoel.bundle` (3 commits, 30 archivos, sin `.env.local` ni el fixture
-con balances reales). Para subirlo:
-
-```bash
-git clone finanzas-yoel.bundle finanzas-yoel
-cd finanzas-yoel
-git remote set-url origin https://github.com/drytorres96-create/finanzas-yoel.git
-# crear el repo vacío y privado en github.com/new, luego:
-git push -u origin main
-```
-
-### 2. La clave de Anthropic no está en el entorno
+### 1. La clave de Anthropic no está en el entorno
 El código está integrado y probado en todo lo que no requiere red. Lo que falta
 es la clave: sácala de `console.anthropic.com` y ponla en Vercel como
 `ANTHROPIC_API_KEY`. Sin ella el dashboard funciona igual, solo que la predicción
 la firma "regla" en vez de "modelo".
 
-### 3. GitHub queda como tarea aparte, no bloquea nada
-El despliegue ya no depende del repo. Subirlo sirve para tener historial y para
-que Vercel redespliegue solo en cada push, pero el sistema funciona sin ello.
-
-### 4. Este contenedor no alcanza Supabase
+### 2. Este contenedor no alcanza Supabase
 Red restringida por allowlist: el conector MCP funciona, pero la app local no
 puede autenticarse. Por eso existe el modo fixture, y por eso el dashboard se
 revisó con una copia local del estado. En Vercel no aplica.
@@ -170,13 +170,15 @@ password protection* y desactivar *signups*.
 
 ## Lo que sigue, en orden
 
-1. **Subir el repo y desplegar.** Es lo único que separa el sistema de estar corriendo.
-2. **Vaciar la cola de 95.** Cada confirmación escribe una regla; las primeras
-   veinte son las que más reducen el resto.
-3. **Programar las dos tareas recurrentes** — lunes briefing, jueves watch.
-4. **Fase 5: análisis de gasto.** No antes. Con el 85% de las transacciones sin
-   categoría de Era, buscar los ~$2,400/mes de gasto variable ahora sería
-   analizar ruido.
+1. **Redesplegar.** El código nuevo (comercios) está en el repo; falta que Vercel
+   lo tome.
+2. **Vaciar `/comercios`.** Son 84 tarjetas, no 328 preguntas, y las diez primeras
+   cubren 187 compras. Esto es lo que desbloquea la fase 5.
+3. **Vaciar la cola rara de `/confirmar`.** Lo que queda ahí son los movimientos
+   que no encajan en ningún patrón: pocos y con información.
+4. **Programar las dos tareas recurrentes** — lunes briefing, jueves watch.
+5. **Fase 5: análisis de gasto.** No antes. Con las compras sin categorizar,
+   buscar los ~$2,400/mes de gasto variable sería analizar ruido.
 
 ---
 
@@ -189,7 +191,8 @@ password protection* y desactivar *signups*.
 | **Colchón real** | **−$297.14** |
 | Deuda total | $20,027.95 |
 | Utilización de tarjetas | 16.1% sobre $5,800 |
-| En la cola de confirmación | 95 |
+| En la cola de confirmación (rara) | 0 |
+| Compras sin categoría | 328, en 84 comercios |
 
 **Con fecha encima:** el auto loan de $354.11 se debita el día 16 y Capital One
 …7753 tiene $3.92. El pago del IRS vence el día 20 y no ha salido.

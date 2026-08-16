@@ -29,7 +29,7 @@ export default async function Inicio() {
     )
   }
 
-  const { snapshot, cuentas, obligaciones, colaTotal, error } = await getDatos()
+  const { snapshot, cuentas, obligaciones, colaTotal, comerciosTotal, error } = await getDatos()
 
   if (error) {
     return (
@@ -39,7 +39,7 @@ export default async function Inicio() {
     )
   }
 
-  const acciones = calcularAcciones(cuentas, obligaciones, snapshot, colaTotal)
+  const acciones = calcularAcciones(cuentas, obligaciones, snapshot, colaTotal, comerciosTotal)
   const colchon = snapshot?.colchon_real ?? null
   const meta = snapshot?.meta_objetivo ?? 3000
   const gap1099 = snapshot?.apartado_1099_gap ?? null
@@ -149,6 +149,20 @@ export default async function Inicio() {
           <div className="nav-card-v">{colaTotal}</div>
           <div className="nav-card-d">
             {colaTotal > 0 ? 'Cada una enseña una regla nueva' : 'Nada pendiente'}
+          </div>
+        </Link>
+
+        <Link
+          href="/comercios"
+          className={`nav-card${comerciosTotal > 0 ? ' destacada' : ''}`}
+        >
+          <div className="nav-card-top">
+            <span className="nav-card-k">Sin categoría</span>
+            <Flecha />
+          </div>
+          <div className="nav-card-v">{comerciosTotal}</div>
+          <div className="nav-card-d">
+            {comerciosTotal > 0 ? 'compras, agrupadas por comercio' : 'todo categorizado'}
           </div>
         </Link>
 

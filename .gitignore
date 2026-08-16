@@ -1,0 +1,15 @@
+node_modules/
+.next/
+out/
+build/
+next-env.d.ts
+
+# Secretos: solo el ejemplo se versiona.
+.env
+.env.*
+!.env.example
+
+.vercel
+*.tsbuildinfo
+.DS_Store
+npm-debug.log*

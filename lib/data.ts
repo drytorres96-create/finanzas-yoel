@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { num, numOrNull, diasHasta, usd } from '@/lib/format'
+import { agruparPorComercio, centavos, type GrupoComercio, type TxComercio } from '@/lib/comercios'
 
 export type Cuenta = {
   id: string
@@ -92,13 +93,14 @@ export async function getDatos() {
       obligaciones: f.obligaciones,
       cola: f.cola,
       colaTotal: f.colaTotal,
+      comerciosTotal: 0,
       error: null as string | null,
     }
   }
 
   const supabase = await createClient()
 
-  const [snapRes, ctasRes, oblRes, colaRes, colaCountRes, ajustesRes] = await Promise.all([
+  const [snapRes, ctasRes, oblRes, colaRes, colaCountRes, comerciosCountRes, ajustesRes] = await Promise.all([
     supabase.from('snapshots').select('*').order('run_at', { ascending: false }).limit(1).maybeSingle(),
     supabase.from('accounts').select('*').eq('is_active', true).order('kind'),
     supabase.from('obligations').select('*').neq('status', 'paid').order('next_due_date', { nullsFirst: false }),
@@ -116,6 +118,12 @@ export async function getDatos() {
       .eq('confirmed_by_user', false)
       .eq('confidence', 'low')
       .not('subtype', 'in', '("comercio","comercio_sin_categoria")'),
+    // El cajón de comercios va aparte: no se revisa de una en una.
+    supabase
+      .from('classifications')
+      .select('id', { count: 'exact', head: true })
+      .eq('confirmed_by_user', false)
+      .in('subtype', SUBTIPOS_COMERCIO),
     supabase.from('ajustes').select('clave, valor').eq('clave', 'meta_objetivo').maybeSingle(),
   ])
 
@@ -193,8 +201,85 @@ export async function getDatos() {
     obligaciones,
     cola,
     colaTotal: colaCountRes.count ?? cola.length,
+    comerciosTotal: comerciosCountRes.count ?? 0,
     error: snapRes.error?.message ?? ctasRes.error?.message ?? null,
   }
+}
+
+/**
+ * El otro cajón: compras a comercios que el clasificador reconoció como compras
+ * pero no supo en qué categoría poner. Son cientos y se repiten, así que no
+ * entran en la cola de una en una — se resuelven por comercio, en /comercios.
+ */
+export const SUBTIPOS_COMERCIO = ['comercio', 'comercio_sin_categoria']
+
+export type Categoria = {
+  subtype: string
+  etiqueta: string
+  tipo: string
+  usos: number
+}
+
+export async function getComerciosPendientes(): Promise<{
+  grupos: GrupoComercio[]
+  transacciones: number
+  categorias: Categoria[]
+  error: string | null
+}> {
+  if (fixtureActivo) {
+    return { grupos: [], transacciones: 0, categorias: [], error: null }
+  }
+
+  const supabase = await createClient()
+
+  const [pendRes, catRes] = await Promise.all([
+    supabase
+      .from('classifications')
+      .select(
+        'transaction_id, transactions!inner(posted_at, amount, direction, merchant, raw_description)'
+      )
+      .eq('confirmed_by_user', false)
+      .in('subtype', SUBTIPOS_COMERCIO)
+      .limit(2000),
+    supabase
+      .from('rules')
+      .select('result_type, result_subtype, name, hits')
+      .eq('created_by', 'user')
+      .order('hits', { ascending: false })
+      .limit(24),
+  ])
+
+  if (pendRes.error) {
+    return { grupos: [], transacciones: 0, categorias: [], error: pendRes.error.message }
+  }
+
+  const filas: TxComercio[] = (pendRes.data ?? []).map((r: Record<string, unknown>) => {
+    const t = r.transactions as Record<string, unknown>
+    return {
+      transaction_id: String(r.transaction_id),
+      posted_at: String(t.posted_at),
+      amount: num(t.amount),
+      direction: String(t.direction),
+      merchant: (t.merchant as string) ?? null,
+      raw_description: String(t.raw_description ?? ''),
+    }
+  })
+
+  const grupos = agruparPorComercio(filas).map((g) => ({
+    ...g,
+    total: centavos(g.total),
+  }))
+
+  const categorias: Categoria[] = (catRes.data ?? [])
+    .filter((r) => r.result_subtype)
+    .map((r) => ({
+      subtype: String(r.result_subtype),
+      etiqueta: String(r.name ?? r.result_subtype),
+      tipo: String(r.result_type ?? 'variable'),
+      usos: Number(r.hits ?? 0),
+    }))
+
+  return { grupos, transacciones: filas.length, categorias, error: null }
 }
 
 /**
@@ -205,7 +290,8 @@ export function calcularAcciones(
   cuentas: Cuenta[],
   obligaciones: Obligacion[],
   snapshot: Snapshot | null,
-  colaTotal: number
+  colaTotal: number,
+  comerciosTotal = 0
 ): Accion[] {
   const acciones: Accion[] = []
   const hoy = new Date()
@@ -308,6 +394,19 @@ export function calcularAcciones(
       monto: null,
       hacer: 'Cada una que confirmes escribe una regla y deja de preguntarse.',
       peso: 20,
+    })
+  }
+
+  // ── Compras sin categoría: el bulto no se mide en decisiones, sino en
+  // dinero que no está contado en ninguna parte del gasto.
+  if (comerciosTotal > 0) {
+    acciones.push({
+      nivel: 'info',
+      icono: 'queue',
+      titulo: `${comerciosTotal} compras sin categoría`,
+      monto: null,
+      hacer: 'Se responden por comercio, no una por una: un toque cierra todas las de la misma tienda.',
+      peso: 18,
     })
   }
 

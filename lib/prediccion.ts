@@ -166,6 +166,67 @@ LO QUE DICE YOEL QUE FUE:
 "${texto}"`
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   INTERPRETACIÓN DE UN COMERCIO ENTERO
+
+   Mismas reglas que arriba, pero la pregunta no es "¿qué fue este cargo?"
+   sino "¿qué es este comercio para ti?". La respuesta cierra todas sus
+   compras de una vez, así que la etiqueta tiene que servir también para las
+   que vengan mañana.
+   ═══════════════════════════════════════════════════════════════ */
+
+export const SISTEMA_INTERPRETE_COMERCIO = `${SISTEMA_INTERPRETE}
+
+AQUÍ NO CLASIFICAS UN CARGO SUELTO: clasificas TODAS las compras de un mismo comercio a la vez, incluidas las que todavía no han ocurrido. La etiqueta tiene que describir el comercio, no una compra concreta. Si el comercio cobra cosas muy distintas, elige el concepto que cubra la mayoría y no te inventes precisión que no tienes.
+
+recurrente = true solo si el comercio cobra con periodicidad y montos parecidos (una suscripción). Un comercio donde a veces gasta $6 y a veces $400 NO es recurrente.`
+
+export type GrupoCtx = {
+  clave: string
+  veces: number
+  total: number
+  min: number
+  max: number
+  desde: string
+  hasta: string
+  direccion: string
+  ejemplo: string
+}
+
+export function construirMensajeComercio(
+  g: GrupoCtx,
+  texto: string,
+  subtiposExistentes: { subtype: string; etiqueta: string; ejemplo: string | null }[]
+): string {
+  const money = (v: number) => `$${v.toFixed(2)}`
+  return `SUBTIPOS QUE YA EXISTEN (reutiliza uno si encaja):
+${
+  subtiposExistentes.length
+    ? subtiposExistentes
+        .map(
+          (s) =>
+            `- ${s.subtype} — "${s.etiqueta}"${s.ejemplo ? ` (Yoel lo describió como: "${s.ejemplo}")` : ''}`
+        )
+        .join('\n')
+    : '(ninguno todavía)'
+}
+
+COMERCIO: ${g.clave}
+así lo manda el banco: ${g.ejemplo}
+${g.veces} movimiento${g.veces === 1 ? '' : 's'} entre ${g.desde} y ${g.hasta}
+${
+  g.direccion === 'credit'
+    ? 'todos son dinero que ENTRA'
+    : g.direccion === 'mixto'
+      ? 'unos son cargos y otros devoluciones'
+      : 'todos son dinero que SALE'
+}
+total ${money(g.total)} · desde ${money(g.min)} hasta ${money(g.max)} por movimiento
+
+LO QUE DICE YOEL QUE ES ESTE COMERCIO:
+"${texto}"`
+}
+
 const slugificar = (s: string) =>
   s
     .toLowerCase()
